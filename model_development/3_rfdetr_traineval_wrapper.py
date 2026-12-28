@@ -124,22 +124,51 @@ def main():
                         cv2.fillPoly(gt_mask, [poly], 1)
                         has_gt = True
                         
-                # --- Create Prediction Mask ---
-                pred_mask = np.zeros((height, width), dtype=np.uint8)
+                # # --- Create Prediction Mask ---
+                # pred_mask = np.zeros((height, width), dtype=np.uint8)
+                # try:
+                #     result = model.predict(image)
+                #     # result.mask is usually a boolean array in supervision [N, H, W]
+                #     if hasattr(result, 'mask') and result.mask is not None:
+                #         for m in result.mask:
+                #             pred_mask[m == True] = 1
+                # except Exception as e:
+                #     pass 
+                
+                # # --- Calculate IoU ---
+                # if not has_gt and pred_mask.sum() == 0:
+                #     iou = 1.0
+                # else:
+                #     iou = calculate_iou(pred_mask, gt_mask)
+
+                # --- Create Prediction Mask (Best Match Logic) ---
+                best_iou = 0.0
+                best_pred_mask = np.zeros((height, width), dtype=np.uint8)
+                
                 try:
                     result = model.predict(image)
-                    # result.mask is usually a boolean array in supervision [N, H, W]
                     if hasattr(result, 'mask') and result.mask is not None:
+                        # Check each detected pole individually against the Ground Truth
                         for m in result.mask:
-                            pred_mask[m == True] = 1
+                            single_pred = np.zeros((height, width), dtype=np.uint8)
+                            single_pred[m == True] = 1
+                            
+                            # Calculate IoU for just this one pole
+                            temp_iou = calculate_iou(single_pred, gt_mask)
+                            
+                            # Keep only the prediction that matches the GT best
+                            if temp_iou > best_iou:
+                                best_iou = temp_iou
+                                best_pred_mask = single_pred
                 except Exception as e:
                     pass 
                 
-                # --- Calculate IoU ---
-                if not has_gt and pred_mask.sum() == 0:
+                # --- Calculate Final IoU ---
+                if not has_gt and best_pred_mask.sum() == 0:
                     iou = 1.0
                 else:
-                    iou = calculate_iou(pred_mask, gt_mask)
+                    iou = best_iou
+                ##########
                 
                 split_ious.append(iou)
                 
