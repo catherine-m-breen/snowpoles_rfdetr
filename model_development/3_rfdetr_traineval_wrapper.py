@@ -18,7 +18,7 @@ os.makedirs(OUTPUTS_DIR, exist_ok=True)
 
 FRACTIONS = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
 EVAL_SPLITS = ['valid', 'test1', 'test2']
-TARGET_RES = 448
+TARGET_RES = 504
 
 color = sv.ColorPalette.from_hex(["#ffff00", "#ff9b00", "#ff8080", "#ff66b2"])
 
