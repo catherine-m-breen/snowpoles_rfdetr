@@ -16,7 +16,7 @@ DATASET_DIR = '/discover/nobackup/cmbreen/rfdetr_snow/dataset_rfd_detr'
 OUTPUTS_DIR = '/discover/nobackup/cmbreen/rfdetr_snow/outputs'
 os.makedirs(OUTPUTS_DIR, exist_ok=True)
 
-FRACTIONS = [0.01, 0.05, 0.1, 0.2]
+FRACTIONS = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
 EVAL_SPLITS = ['valid', 'test1', 'test2']
 TARGET_RES = 448
 
@@ -44,24 +44,39 @@ def main():
         # ---------------------------------------------------------
         # 1. TRAINING PHASE
         # ---------------------------------------------------------
-        model = RFDETRSegNano(resolution=TARGET_RES)
-        train_time_hrs = 0.0
-        
-        if os.path.exists(best_model_path):
-            print(f"Model already trained! Found checkpoint at: {best_model_path}")
+        # model = RFDETRSegNano(resolution=TARGET_RES)
+        # train_time_hrs = 0.0
+                
+        # if os.path.exists(best_model_path):
+        #     print(f"Model already trained! Found checkpoint at: {best_model_path}")
+        # else:
+
+        already_trained = any(
+            os.path.exists(os.path.join(exp_dir, f))
+            for f in ['checkpoint_best_total.pth', 'checkpoint_best_regular.pth', 'checkpoint_best_ema.pth']
+        )
+
+        if already_trained:
+            print(f"Model already trained! Found checkpoint in: {exp_dir}")
         else:
+            model = RFDETRSegNano(resolution=TARGET_RES)
+            train_time_hrs = 0.0
+                    
             print(f"Starting training on Discover GPU for fraction {frac}...")
             start_time = time.time()
             
             model.train(
                 dataset_dir=DATASET_DIR,
-                epochs=10,
+                output_dir=exp_dir,      # <-- Fixes the bug: saves directly to exp_dir
+                epochs=100, # set it high and then give option for early stopping 
                 batch_size=16,          
                 grad_accum_steps=2,
-                patience=5,            
-                project=OUTPUTS_DIR,        
-                name=exp_name,          
-                workers=16,             
+                #patience=5,            
+                #project=OUTPUTS_DIR,        
+                #name=exp_name,  
+                early_stopping=True, #new
+                early_stopping_patience=5, #new        
+                workers=6, ## lowered from 16 to 6 to prevent OOM error              
                 device='cuda',        
                 fraction=frac 
             )
@@ -77,9 +92,26 @@ def main():
                     
         # ---------------------------------------------------------
         # 2. EVALUATION PHASE
+        # # ---------------------------------------------------------
+        # print(f"Loading best weights for evaluation...")
+        # model = RFDETRSegNano(pretrain_weights=best_model_path, resolution=TARGET_RES)
+
+                # ---------------------------------------------------------
+        # 2. EVALUATION PHASE
         # ---------------------------------------------------------
-        print(f"Loading best weights for evaluation...")
-        model = RFDETRSegNano(pretrain_weights=best_model_path, resolution=TARGET_RES)
+        # Check for checkpoint_best_total.pth first, then fall back to regular/ema
+        candidates = [
+            os.path.join(exp_dir, 'checkpoint_best_total.pth'),
+            os.path.join(exp_dir, 'checkpoint_best_regular.pth'),
+            os.path.join(exp_dir, 'checkpoint_best_ema.pth'),
+        ]
+        weights_to_load = next((p for p in candidates if os.path.exists(p)), None)
+
+        if weights_to_load is None:
+            raise FileNotFoundError(f"No trained checkpoint found in {exp_dir}!")
+
+        print(f"Loading best weights from: {weights_to_load}")
+        model = RFDETRSegNano(pretrain_weights=weights_to_load, resolution=TARGET_RES)
         
         fraction_results = {'fraction': frac, 'train_time_hrs': train_time_hrs}
         
