@@ -5,7 +5,7 @@ import matplotlib.ticker as mtick
 
 # --- Configuration ---
 OUTPUTS_DIR = '/discover/nobackup/cmbreen/rfdetr_snow/outputs'
-FRACTIONS = [0.01, 0.05, 0.1, 0.2]
+FRACTIONS = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
 
 def main():
     # Set up the publication-ready figure layout

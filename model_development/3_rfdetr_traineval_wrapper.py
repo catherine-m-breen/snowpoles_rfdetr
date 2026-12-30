@@ -47,6 +47,7 @@ def main():
         # model = RFDETRSegNano(resolution=TARGET_RES)
         # train_time_hrs = 0.0
                 
+        train_time_hrs = 0.0
         # if os.path.exists(best_model_path):
         #     print(f"Model already trained! Found checkpoint at: {best_model_path}")
         # else:
@@ -60,7 +61,6 @@ def main():
             print(f"Model already trained! Found checkpoint in: {exp_dir}")
         else:
             model = RFDETRSegNano(resolution=TARGET_RES)
-            train_time_hrs = 0.0
                     
             print(f"Starting training on Discover GPU for fraction {frac}...")
             start_time = time.time()
@@ -177,23 +177,22 @@ def main():
                 best_iou = 0.0
                 best_pred_mask = np.zeros((height, width), dtype=np.uint8)
                 
-                try:
-                    result = model.predict(image)
-                    if hasattr(result, 'mask') and result.mask is not None:
-                        # Check each detected pole individually against the Ground Truth
-                        for m in result.mask:
-                            single_pred = np.zeros((height, width), dtype=np.uint8)
-                            single_pred[m == True] = 1
-                            
-                            # Calculate IoU for just this one pole
-                            temp_iou = calculate_iou(single_pred, gt_mask)
-                            
-                            # Keep only the prediction that matches the GT best
-                            if temp_iou > best_iou:
-                                best_iou = temp_iou
-                                best_pred_mask = single_pred
-                except Exception as e:
-                    pass 
+                result = model.predict(image)
+                if hasattr(result, 'mask') and result.mask is not None:
+                    # Check each detected pole individually against the Ground Truth
+                    for m in result.mask:
+                        single_pred = np.zeros((height, width), dtype=np.uint8)
+                        single_pred[m == True] = 1
+                        
+                        # Calculate IoU for just this one pole
+                        temp_iou = calculate_iou(single_pred, gt_mask)
+                        
+                        # Keep only the prediction that matches the GT best
+                        if temp_iou > best_iou:
+                            best_iou = temp_iou
+                            best_pred_mask = single_pred
+                # except Exception as e:
+                #     pass 
                 
                 # --- Calculate Final IoU ---
                 if not has_gt and best_pred_mask.sum() == 0:
